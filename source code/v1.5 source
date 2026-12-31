@@ -1,4 +1,4 @@
-$Host.UI.RawUI.BackgroundColor = "Black"; $Host.UI.RawUI.ForegroundColor = "White"; $Host.UI.RawUI.WindowTitle = "PowerTools V1.2"; Clear-Host
+$Host.UI.RawUI.BackgroundColor = "Black"; $Host.UI.RawUI.ForegroundColor = "White"; $Host.UI.RawUI.WindowTitle = "PowerTools V1.5"; Clear-Host
 
 try {
     function Invoke-WithSpinner {
@@ -11,7 +11,7 @@ try {
     }
 
     function Show-Banner {
-        Invoke-WithSpinner -Message "Loading PowerTools V1.2" -Action { Start-Sleep -Milliseconds 800 } | Out-Null; Clear-Host
+        Invoke-WithSpinner -Message "Loading PowerTools V1.5" -Action { Start-Sleep -Milliseconds 800 } | Out-Null; Clear-Host
         Write-Host @'
   ____   _____        _______ ____ _____ ___   ___  _     ____  
  |  _ \ / _ \ \      / / ____|  _ \_   _/ _ \ / _ \| |   / ___| 
@@ -26,7 +26,7 @@ try {
                            /  /
                          [____]
 '@ -ForegroundColor Yellow
-        Write-Host " ================================================================`n  V1.0  |  Type 'help' for a list of commands.`n" -ForegroundColor DarkCyan
+        Write-Host " ================================================================`n  V1.5  |  Type 'help' for a list of commands.`n" -ForegroundColor DarkCyan
     }
 
     function Start-LiveWindow {
@@ -108,9 +108,7 @@ while (-not $stop) {
                     $pc.Client.Dispose()
                 }
                 $portStr = if ($openPorts.Count -gt 0) { $openPorts -join "," } else { "-" }
-
                 $devName = if ($ip -eq $myIP) { "$env:COMPUTERNAME (You)" } elseif ($item.DnsTask.Status -eq 'RanToCompletion') { $item.DnsTask.Result.HostName } else { "Unknown" }
-
                 $oui = ($item.Mac -replace "-", ":").Substring(0,8).ToUpper()
                 $isPrivateMac = ($oui[1] -in @('2','6','A','E'))
                 $nLower = $devName.ToLower()
@@ -126,7 +124,6 @@ while (-not $stop) {
                            else { "Device" }
 
                 $pTime = if ($pingTimes.ContainsKey($ip)) { $pingTimes[$ip] } elseif ($ip -eq $myIP) { "0ms" } else { "<1ms" }
-                
                 $color = switch ($devType) {
                     "Router/Modem" { "Yellow" }
                     "PC / Laptop"  { "Cyan" }
@@ -147,6 +144,7 @@ while (-not $stop) {
             }
         }
     } elseif ($job.State -ne 'Running') {
+
         $out = Receive-Job -Job $job; Remove-Job -Job $job -Force -EA 0; $ssid = $null; $auth = ""; $sig = ""; $ch = ""
         foreach ($line in ($out + "SSID 999 : END")) {
             if ($line -match "^\s*SSID\s+\d+\s*:\s*(.*)$") {
@@ -175,14 +173,112 @@ if ($job) { Remove-Job -Job $job -Force -EA 0 }
     Show-Banner
     while ($true) {
         Write-Host ">" -NoNewline -ForegroundColor Green
-        switch ((Read-Host " ").ToLower().Trim()) {
+        $inputCmd = (Read-Host " ").ToLower().Trim()
+        $parts = $inputCmd -split '\s+', 2
+        $cmd = $parts[0]
+        $arg = if ($parts.Count -gt 1) { $parts[1] } else { "" }
+
+        switch ($cmd) {
             "wifiscan" { Start-LiveWindow "Wi-Fi" }
             "scan"     { Start-LiveWindow "Network" }
+            "qr"       {
+                $text = if ($arg -ne "") { $arg } else { Read-Host "  Enter text or URL for QR code" }
+                if ($text.Trim() -ne "") {
+                    Write-Host "`n  [*] Generating QR code...`n" -ForegroundColor Cyan
+                    try {
+                        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+                        $qr = curl.exe -s -F "-=$text" "https://qrenco.de"
+                        if ($qr) {
+                            Write-Host ($qr -join "`n") -ForegroundColor White
+                            Write-Host "`n  [+] Scan with your phone camera!`n" -ForegroundColor Green
+                        } else {
+                            Write-Host "  [!] No response from QR server.`n" -ForegroundColor Red
+                        }
+                    } catch {
+                        Write-Host "  [!] Failed to generate QR code.`n" -ForegroundColor Red
+                    }
+                }
+            }
+            "weather"  {
+                $city = if ($arg -ne "") { [Uri]::EscapeDataString($arg) } else { "Leeuwarden" }
+                Write-Host "`n  [*] Fetching weather forecast...`n" -ForegroundColor Cyan
+                try {
+                    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+                    $wUrl = "https://" + "wttr.in/" + $city + "?0"
+                    $wOut = curl.exe -s $wUrl
+                    if ($wOut) {
+                        Write-Host ($wOut -join "`n")
+                        Write-Host ""
+                    } else {
+                        Write-Host "  [!] Could not fetch weather data.`n" -ForegroundColor Red
+                    }
+                } catch {
+                    Write-Host "  [!] Failed to connect to weather service.`n" -ForegroundColor Red
+                }
+            }
+
+            "synth"    {
+                $songs = @{
+                    "mario"    = @(
+                        @(659,150),@(659,150),@(0,150),@(659,150),@(0,150),@(523,150),@(659,150),@(0,150),@(784,300),@(0,300),@(392,300),@(0,300),
+                        @(523,250),@(0,150),@(392,250),@(0,150),@(330,250),@(0,150),@(440,200),@(0,100),@(494,200),@(0,100),@(466,150),@(440,250),
+                        @(392,200),@(659,200),@(784,200),@(880,250),@(0,100),@(698,150),@(784,150),@(0,150),@(659,250),@(0,100),@(523,150),@(587,150),@(494,350),
+                        @(0,200),@(523,250),@(0,150),@(392,250),@(0,150),@(330,250),@(0,150),@(440,200),@(0,100),@(494,200),@(0,100),@(466,150),@(440,250),
+                        @(392,200),@(659,200),@(784,200),@(880,250),@(0,100),@(698,150),@(784,150),@(0,150),@(659,250),@(0,100),@(523,150),@(587,150),@(494,450)
+                    )
+                    "imperial" = @(
+                        @(440,500),@(440,500),@(440,500),@(349,350),@(523,150),@(440,500),@(349,350),@(523,150),@(440,1000),
+                        @(659,500),@(659,500),@(659,500),@(698,350),@(523,150),@(415,500),@(349,350),@(523,150),@(440,1000),
+                        @(880,500),@(440,300),@(440,150),@(880,500),@(830,325),@(784,175),@(740,125),@(698,125),@(740,250),@(0,250),
+                        @(466,250),@(622,500),@(587,325),@(554,175),@(523,125),@(494,125),@(523,250),@(0,250),
+                        @(349,250),@(415,500),@(349,350),@(415,150),@(523,500),@(440,350),@(523,150),@(659,1000)
+                    )
+                    "nokia"    = @(
+                        @(659,150),@(587,150),@(370,300),@(415,300),@(554,150),@(494,150),@(294,300),@(330,300),@(494,150),@(440,150),@(277,300),@(330,300),@(440,600),
+                        @(0,400),
+                        @(659,150),@(587,150),@(370,300),@(415,300),@(554,150),@(494,150),@(294,300),@(330,300),@(494,150),@(440,150),@(277,300),@(330,300),@(440,750)
+                    )
+                    "tetris"   = @(
+                        @(659,400),@(494,200),@(523,200),@(587,400),@(523,200),@(494,200),@(440,400),@(440,200),@(523,200),@(659,400),@(587,200),@(523,200),@(494,600),
+                        @(523,200),@(587,400),@(659,400),@(523,400),@(440,400),@(440,600),@(0,200),
+                        @(587,400),@(698,200),@(880,400),@(784,200),@(698,200),@(659,600),@(523,200),@(659,400),@(587,200),@(523,200),@(494,400),@(494,200),
+                        @(523,200),@(587,400),@(659,400),@(523,400),@(440,400),@(440,600)
+                    )
+                }
+                if (-not $songs.ContainsKey($arg)) {
+                    Write-Host "`n  Usage: synth <song>" -ForegroundColor Yellow
+                    Write-Host "  Available songs: mario, imperial, nokia, tetris`n" -ForegroundColor Cyan
+                } else {
+                    Write-Host "`n  [SYNTH] Now playing: $($arg.ToUpper()) (Press [SPACE] to stop)`n" -ForegroundColor Magenta
+                    [Console]::CursorVisible = $false
+                    $stopped = $false
+                    foreach ($note in $songs[$arg]) {
+                        if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq [ConsoleKey]::Spacebar) { $stopped = $true; break }
+                        $freq = $note[0]; $dur = $note[1]
+                        if ($freq -gt 0) {
+                            $bars = [Math]::Min(25, [Math]::Max(2, [int]($freq / 35)))
+                            $viz = ("#" * $bars).PadRight(25)
+                            Write-Host "`r  [$viz] $($freq)Hz   " -NoNewline -ForegroundColor Cyan
+                            [Console]::Beep($freq, $dur)
+                        } else {
+                            Write-Host "`r  [                         ] ---Hz   " -NoNewline -ForegroundColor DarkGray
+                            Start-Sleep -Milliseconds $dur
+                        }
+                    }
+                    if ($stopped) {
+                        Write-Host "`r  [STOPPED] Playback stopped by user.                 `n" -ForegroundColor Yellow
+                    } else {
+                        Write-Host "`r  [OK] Finished playing $($arg.ToUpper())!          `n" -ForegroundColor Green
+                    }
+                    [Console]::CursorVisible = $true
+                }
+            }
             "clear"    { Clear-Host; Show-Banner }
-            "help"     { Write-Host "`nAvailable commands:`n  scan      - Open live network scanner (Color-coded Device Types)`n  wifiscan  - Open live Wi-Fi scanner in a new window`n  clear     - Clear screen`n  exit      - Exit application`n" -ForegroundColor Yellow }
+            "help"     { Write-Host "`nAvailable commands:`n  scan            - Open live network scanner (Color-coded Device Types)`n  wifiscan        - Open live Wi-Fi scanner in a new window`n  qr [text]       - Generate a scannable QR code in the terminal`n  weather [city]  - Show live ASCII weather report (default: Leeuwarden)`n  synth <song>    - Play chiptune melodies (mario, imperial, nokia, tetris)`n  clear           - Clear screen`n  exit            - Exit application`n" -ForegroundColor Yellow }
             "exit"     { Write-Host "Goodbye!" -ForegroundColor Cyan; exit }
             ""         { }
             default    { Write-Host "Unknown command. Type 'help' for options.`n" -ForegroundColor Red }
         }
     }
 } catch { Write-Host "`n[ERROR] $($_.Exception.Message)" -ForegroundColor Red; Read-Host "`nPress Enter to close" }
+
